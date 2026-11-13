@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2026 Google LLC
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Directional Chess Spiral Renderer — Multi-Color &amp; 9×9 Organic Explorer</title>
+  <meta name="description" content="Interactive explorer for OEIS A392177 (Red and Black Knights on a square spiral) and its directional variants: the pieces of the paper, Null Seed A(0)=empty, 2 to 5 player colors, customizable 9x9 directional attack patterns, and automated organic pattern discovery." />
+  <!-- Self-contained: no external stylesheets, fonts, scripts or images. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:" />
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0f172a;
+      --foreground: #f8fafc;
+      --card: #1e293b;
+      --border: #334155;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #0f172a;
+      --secondary: #334155;
+      --secondary-foreground: #f1f5f9;
+      --emerald: #10b981;
+      --emerald-light: #34d399;
+      --emerald-pale: #6ee7b7;
+      --amber: #f59e0b;
+      --amber-light: #fbbf24;
+      --amber-pale: #fcd34d;
+      --rose: #f43f5e;
+      --rose-light: #fb7185;
+      --sky: #0ea5e9;
+      --sky-light: #38bdf8;
+      --sky-pale: #7dd3fc;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif,
+        "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    /* Minimal reset. */
+    *, *::before, *::after { box-sizing: border-box; border: 0 solid var(--border); }
+    html { line-height: 1.5; -webkit-text-size-adjust: 100%; }
+    body, h1, h2, p { margin: 0; }
+    button, input, select { font: inherit; color: inherit; margin: 0; }
+    button { background: transparent; padding: 0; cursor: pointer; }
+    canvas { display: block; }
+
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: var(--font-sans);
+      padding: 1rem;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--muted-foreground); }
+    .hidden { display: none !important; }
+
+    .page { max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .row { display: flex; align-items: center; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; }
+    .wrap { flex-wrap: wrap; }
+
+    /* Header. */
+    .app-header { display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; padding: 1rem; }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
+    h1 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { font-size: 0.875rem; line-height: 1.25rem; color: var(--muted-foreground); margin-top: 0.125rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.375rem;
+      padding: 0.125rem 0.625rem; border-radius: 9999px; border-width: 1px;
+      font-size: 0.75rem; line-height: 1rem; font-weight: 500;
+    }
+    .badge-ok { background: rgba(16, 185, 129, 0.15); color: var(--emerald); border-color: rgba(16, 185, 129, 0.3); }
+    .badge-info { background: rgba(14, 165, 233, 0.15); color: var(--sky-light); border-color: rgba(14, 165, 233, 0.3); }
+    .badge-score {
+      background: rgba(245, 158, 11, 0.15); color: var(--amber-light); border-color: rgba(245, 158, 11, 0.3);
+      font-family: var(--font-mono);
+    }
+
+    /* Buttons. */
+    .btn {
+      padding: 0.5rem 0.875rem; border-radius: 0.5rem; border-width: 1px; border-color: transparent;
+      font-size: 0.75rem; line-height: 1rem; font-weight: 500;
+      transition: background-color 0.15s, opacity 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .btn-sm { padding: 0.375rem 0.625rem; }
+    .btn-emerald { background: var(--emerald); color: #020617; font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
+    .btn-emerald:hover { background: var(--emerald-light); }
+    .btn-amber { background: rgba(245, 158, 11, 0.2); color: var(--amber-pale); border-color: rgba(245, 158, 11, 0.4); font-weight: 600; }
+    .btn-amber:hover { background: rgba(245, 158, 11, 0.3); }
+    .btn-secondary { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--border); }
+    .btn-secondary:hover { opacity: 0.88; }
+    .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-danger { color: var(--rose); }
+    .push-right { margin-left: auto; }
+    .link-btn { font-size: 11px; font-family: var(--font-mono); color: var(--sky-light); }
+    .link-btn:hover { text-decoration: underline; }
+
+    .segmented {
+      display: inline-flex; align-items: center; padding: 0.25rem; margin-right: 0.25rem;
+      border-radius: 0.5rem; background: var(--background); border: 1px solid var(--border);
+    }
+    .segmented-label { font-size: 11px; font-weight: 600; color: var(--muted-foreground); padding: 0 0.5rem; }
+    .color-count-btn {
+      padding: 0.25rem 0.625rem; border-radius: 0.375rem;
+      font-size: 0.75rem; line-height: 1rem; font-weight: 600; color: var(--muted-foreground);
+      transition: background-color 0.15s, color 0.15s;
+    }
+    .color-count-btn:hover { color: var(--foreground); }
+    .color-count-btn.active {
+      background: var(--primary); color: var(--primary-foreground); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Two-column workspace. */
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    .panel { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem; }
+    h2 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+    .small { font-size: 0.75rem; line-height: 1rem; }
+    .tiny { font-size: 11px; }
+    .caps { font-size: 0.75rem; line-height: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .caps-tiny { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-foreground); }
+    .strong-fg { color: var(--foreground); }
+    .section { padding-top: 0.75rem; border-top: 1px solid var(--border); }
+    .stack { display: flex; flex-direction: column; gap: 0.5rem; }
+    .center-stack { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .well {
+      padding: 0.625rem; border-radius: 0.75rem; background: var(--background); border: 1px solid var(--border);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+    .readout {
+      display: flex; flex-direction: column; gap: 0.25rem; padding: 0.625rem;
+      border-radius: 0.5rem; background: var(--background); border: 1px solid var(--border);
+    }
+    .readout-text { font-size: 0.75rem; line-height: 1rem; font-family: var(--font-mono); word-break: break-all; }
+    .pill-count {
+      padding: 0.25rem 0.625rem; border-radius: 0.375rem; font-size: 0.75rem; line-height: 1rem;
+      font-family: var(--font-mono); font-weight: 500;
+      background: var(--secondary); color: var(--secondary-foreground); border: 1px solid var(--border);
+    }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; padding-top: 0.25rem; border-top: 1px solid var(--border); }
+    .legend { width: 100%; padding: 0 0.25rem; font-size: 0.75rem; line-height: 1rem; color: var(--muted-foreground); }
+    .legend .x { color: var(--rose); }
+    .dotted { text-decoration: underline dotted; }
+
+    /* 9×9 editor. */
+    .pattern-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.25rem; }
+    .cell-btn {
+      width: 2rem; height: 2rem; border-radius: 0.5rem; border-width: 1px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 0.75rem; line-height: 1rem;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .cell-btn:active { transform: scale(0.92); }
+    .cell-center {
+      flex-direction: column; background: rgba(245, 158, 11, 0.2); border: 2px solid var(--amber);
+      color: var(--amber-light); font-weight: 700; font-size: 0.875rem; line-height: 1; cursor: default;
+    }
+    .cell-center:active { transform: none; }
+    .cell-on {
+      background: var(--rose); border: 2px solid var(--rose-light); color: #fff;
+      font-size: 0.875rem; line-height: 1.25rem; font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .cell-off { background: var(--background); border-color: rgba(51, 65, 85, 0.75); color: rgba(148, 163, 184, 0.6); }
+    .cell-ring { background: var(--card); border-color: rgba(14, 165, 233, 0.4); color: rgba(125, 211, 252, 0.7); }
+    .cell-outer { background: rgba(15, 23, 42, 0.5); border-color: rgba(51, 65, 85, 0.45); color: rgba(148, 163, 184, 0.35); }
+    .cell-off:hover, .cell-ring:hover, .cell-outer:hover { border-color: rgba(251, 113, 133, 0.6); }
+
+    .preview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+    .preview-box {
+      display: flex; flex-direction: column; align-items: center; padding: 0.5rem;
+      border-radius: 0.5rem; background: var(--background); border: 1px solid var(--border);
+    }
+    .preview-title { font-size: 0.75rem; line-height: 1rem; font-weight: 500; margin-bottom: 0.375rem; }
+    .mini-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.125rem; }
+    .mini { width: 0.375rem; height: 0.375rem; border-radius: 1px; }
+    .mini-center { background: var(--amber-light); }
+    .mini-on { background: var(--rose); }
+    .mini-off { background: var(--card); border: 1px solid rgba(51, 65, 85, 0.4); }
+
+    /* Presets. */
+    .preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
+    .preset-btn {
+      padding: 0.5rem 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border); text-align: left;
+      font-size: 0.75rem; line-height: 1rem; font-weight: 500;
+      background: var(--secondary); color: var(--secondary-foreground);
+    }
+    .preset-btn:hover { opacity: 0.9; }
+    .preset-paper { background: rgba(14, 165, 233, 0.1); color: var(--sky-pale); border-color: rgba(14, 165, 233, 0.3); }
+    .preset-paper:hover { background: rgba(14, 165, 233, 0.2); opacity: 1; }
+    .preset-organic { background: rgba(16, 185, 129, 0.1); color: var(--emerald-pale); border-color: rgba(16, 185, 129, 0.3); }
+    .preset-organic:hover { background: rgba(16, 185, 129, 0.2); opacity: 1; }
+    .preset-btn.selected { box-shadow: 0 0 0 2px var(--primary); }
+    .label-paper { color: var(--sky-light); }
+    .label-organic { color: var(--emerald-light); }
+    .check-label { display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; }
+
+    /* Settings. */
+    .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+    .field { display: flex; flex-direction: column; gap: 0.25rem; }
+    .field label { font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--muted-foreground); }
+    .field label.label-seed { color: var(--emerald-light); }
+    .field select {
+      padding: 0.375rem 0.625rem; border-radius: 0.5rem; font-size: 0.75rem; line-height: 1rem;
+      background: var(--background); color: var(--foreground); border: 1px solid var(--border);
+    }
+    .field select.select-seed { border-color: rgba(16, 185, 129, 0.4); }
+    .note {
+      padding: 0.5rem 0.625rem; border-radius: 0.5rem; font-size: 0.75rem; line-height: 1.1rem;
+      background: rgba(245, 158, 11, 0.1); color: var(--amber-pale); border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .note-bad { background: rgba(244, 63, 94, 0.12); color: #fecdd3; border-color: rgba(244, 63, 94, 0.5); }
+
+    /* Renderer. */
+    .stats-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.875rem; }
+    .stat { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; line-height: 1rem; }
+    .swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 0.125rem; }
+    .swatch-sm { width: 0.625rem; height: 0.625rem; }
+    .view-tools { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; line-height: 1rem; color: var(--muted-foreground); }
+    .time-pill {
+      font-family: var(--font-mono); padding: 0.125rem 0.5rem; border-radius: 0.25rem;
+      background: var(--secondary); color: var(--secondary-foreground);
+    }
+    .viewport {
+      position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 720px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--background); border: 1px solid var(--border); border-radius: 0.75rem; cursor: grab;
+    }
+    .viewport:active { cursor: grabbing; }
+    .viewport canvas {
+      width: 100%; height: 100%; object-fit: contain;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .float-pill {
+      position: absolute; pointer-events: none; color: #fff; font-family: var(--font-mono);
+      font-size: 0.75rem; line-height: 1rem; border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    #hover-readout {
+      bottom: 0.75rem; left: 0.75rem; padding: 0.375rem 0.75rem; border-radius: 0.5rem;
+      background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(4px);
+    }
+    #zoom-readout {
+      top: 0.75rem; right: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 0.375rem;
+      background: rgba(0, 0, 0, 0.65);
+    }
+    .sequences { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+    .seq-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+    .seq-item { display: flex; flex-direction: column; gap: 0.25rem; }
+    .seq-title { display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; line-height: 1rem; font-weight: 600; }
+    .seq-box {
+      padding: 0.5rem; border-radius: 0.5rem; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1rem;
+      background: var(--background); border: 1px solid var(--border); overflow-x: auto; white-space: nowrap;
+    }
+
+    @media (min-width: 640px) {
+      .cell-btn { width: 2.25rem; height: 2.25rem; }
+      .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 768px) {
+      body { padding: 1.5rem; }
+      .app-header { flex-direction: row; align-items: center; }
+      .seq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1024px) {
+      .workspace { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .col-left { grid-column: span 5 / span 5; }
+      .col-right { grid-column: span 7 / span 7; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- Header -->
+    <header class="card app-header">
+      <div>
+        <div class="title-row">
+          <h1>Directional Chess Spiral Renderer</h1>
+          <span id="oeis-match-badge" class="badge badge-info">✦ 2-Color · Null Seed A(0)=∅</span>
+          <span id="organic-score-badge" class="badge badge-score">Organic Score: —</span>
+        </div>
+        <p class="subtitle">
+          Pick a piece of the paper or click cells in the 9×9 grid (radius ±4) to define directional attacks, compare Origin Seeds (canonical Null Seed A(0)=∅ vs. directional u₀), or choose 2–5 player colors.
+        </p>
+      </div>
+      <div class="header-actions">
+        <!-- Quick Color Count Selector in Header -->
+        <div class="segmented" role="group" aria-label="Number of player colors">
+          <span class="segmented-label">Colors:</span>
+          <button type="button" data-color-btn="2" class="color-count-btn">2</button>
+          <button type="button" data-color-btn="3" class="color-count-btn">3</button>
+          <button type="button" data-color-btn="4" class="color-count-btn">4</button>
+          <button type="button" data-color-btn="5" class="color-count-btn">5</button>
+        </div>
+        <button type="button" id="btn-discover-organic" class="btn btn-emerald">
+          🎲 Auto-Find Organic K (9×9)
+        </button>
+        <button type="button" id="btn-mutate-organic" class="btn btn-amber" title="Hill-climb 1-cell mutations around current K to increase organic curvature">
+          🧬 Evolve / Mutate K
+        </button>
+        <button type="button" id="btn-export-png" class="btn btn-secondary">
+          Download PNG
+        </button>
+        <button type="button" id="btn-reset-view" class="btn btn-primary">
+          Reset Zoom
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="workspace">
+      <!-- LEFT COLUMN: 9x9 Attack Pattern Editor & Controls -->
+      <section class="card panel col-left">
+        <div class="row-between">
+          <div>
+            <h2>9×9 Directional Attack Pattern</h2>
+            <p class="small muted">
+              Pattern shown when piece moves <strong class="strong-fg">UP (↑)</strong> into the center cell
+            </p>
+          </div>
+          <span id="active-cell-count" class="pill-count">0 cells</span>
+        </div>
+
+        <!-- Direction Banner Above 9x9 Grid -->
+        <div class="center-stack">
+          <div class="small muted" style="font-weight: 500;">
+            <span>↑ Forward (Direction of Spiral Step: Up · Radius ±4)</span>
+          </div>
+
+          <!-- 9x9 Interactive Button Grid -->
+          <div class="well">
+            <div id="pattern-grid-9x9" class="pattern-grid" role="grid" aria-label="9 by 9 attack pattern grid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="row-between legend">
+            <span>Legend: <strong class="x">×</strong> = Attacked, <strong class="strong-fg">♞↑</strong> = Piece, <span class="dotted">Ring</span> = Inner 7×7 / Knight</span>
+            <span>9×9 (±4 cells)</span>
+          </div>
+        </div>
+
+        <!-- Live P Coordinate Readout -->
+        <div class="readout">
+          <div class="row-between">
+            <span class="caps-tiny">Active Set P = {(Δright, Δfwd)}</span>
+            <button type="button" id="btn-copy-k" class="link-btn">Copy P</button>
+          </div>
+          <div id="k-coord-readout" class="readout-text">P = {}</div>
+        </div>
+
+        <!-- Quick Grid Manipulation Buttons -->
+        <div class="toolbar">
+          <button type="button" id="btn-rot-ccw" class="btn btn-sm btn-secondary" title="Rotate base pattern 90° counter-clockwise">↺ Rotate CCW</button>
+          <button type="button" id="btn-rot-cw" class="btn btn-sm btn-secondary" title="Rotate base pattern 90° clockwise">↻ Rotate CW</button>
+          <button type="button" id="btn-flip-h" class="btn btn-sm btn-secondary" title="Mirror horizontally (Left ↔ Right)">↔ Flip H</button>
+          <button type="button" id="btn-flip-v" class="btn btn-sm btn-secondary" title="Mirror vertically (Forward ↔ Backward)">↕ Flip V</button>
+          <button type="button" id="btn-symmetrize" class="btn btn-sm btn-secondary" title="Make pattern 4-way rotationally symmetrical">✦ Symmetrize 4×</button>
+          <button type="button" id="btn-clear-grid" class="btn btn-sm btn-secondary btn-danger push-right">Clear</button>
+        </div>
+
+        <!-- Live 4-Direction Rotated Pattern Previews -->
+        <div class="section">
+          <span class="caps muted">Active Rotated 9×9 Patterns by Spiral Step Direction</span>
+          <div class="preview-grid">
+            <div class="preview-box">
+              <span class="preview-title">← Move Left</span>
+              <div id="mini-preview-2" class="mini-grid"></div>
+            </div>
+            <div class="preview-box">
+              <span class="preview-title">↑ Move Up</span>
+              <div id="mini-preview-1" class="mini-grid"></div>
+            </div>
+            <div class="preview-box">
+              <span class="preview-title">→ Move Right</span>
+              <div id="mini-preview-0" class="mini-grid"></div>
+            </div>
+            <div class="preview-box">
+              <span class="preview-title">↓ Move Down</span>
+              <div id="mini-preview-3" class="mini-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Presets -->
+        <div class="section stack">
+          <span class="caps label-paper">Pieces of the paper (§2.2, Table 1)</span>
+          <div class="preset-grid" id="paper-preset-buttons">
+            <button type="button" data-preset="p6" class="preset-btn preset-paper">P6 (fractal walls, §§4–6)</button>
+            <button type="button" data-preset="k_in" class="preset-btn preset-paper">K_in (Inward Knight)</button>
+            <button type="button" data-preset="knight_right" class="preset-btn preset-paper">K_out (Outward Knight)</button>
+            <button type="button" data-preset="knight_fwd" class="preset-btn preset-paper">K_fwd (Forward Knight)</button>
+            <button type="button" data-preset="p1" class="preset-btn preset-paper">P1 (8 cells)</button>
+            <button type="button" data-preset="p2" class="preset-btn preset-paper">P2 (6 cells)</button>
+            <button type="button" data-preset="p3" class="preset-btn preset-paper">P3 (5 cells)</button>
+            <button type="button" data-preset="p4" class="preset-btn preset-paper">P4 (4 cells)</button>
+            <button type="button" data-preset="p5" class="preset-btn preset-paper">P5 (9 cells)</button>
+          </div>
+
+          <div class="row-between" style="margin-top: 0.25rem;">
+            <span class="caps label-organic">🌿 Organic &amp; 9×9 Discoveries (Best at 1501×1501)</span>
+            <label class="check-label tiny muted">
+              <input type="checkbox" id="chk-auto-1500" checked />
+              <span>Auto 1501×1501</span>
+            </label>
+          </div>
+          <div class="preset-grid">
+            <button type="button" data-preset="kfwd_plumes" data-organic="1" class="preset-btn preset-organic">Kfwd Plumes (5 cells)</button>
+            <button type="button" data-preset="organic_tiger" data-organic="1" class="preset-btn preset-organic">🐅 Dendritic Tiger-Stripes (9×9)</button>
+            <button type="button" data-preset="organic_ribbons" data-organic="1" class="preset-btn preset-organic">🌊 Wavy Ribbon Swirls (9×9)</button>
+            <button type="button" data-preset="organic_coral" data-organic="1" class="preset-btn preset-organic">🪸 Feathered Coral Plumes (9×9)</button>
+            <button type="button" data-preset="organic_labyrinth" data-organic="1" class="preset-btn preset-organic">🌀 Nested Labyrinths (9×9)</button>
+            <button type="button" data-preset="organic_woodgrain" data-organic="1" class="preset-btn preset-organic">🪵 Branched Wood-Grain (9×9)</button>
+          </div>
+
+          <span class="caps muted" style="margin-top: 0.25rem;">♞ Classic &amp; Directional Chess Presets</span>
+          <div class="preset-grid" id="preset-buttons">
+            <button type="button" data-preset="knight_sym" class="preset-btn">♞ Symmetrical Knight (A392177)</button>
+            <button type="button" data-preset="knight_bwd" class="preset-btn">↓ Backward Knight (4 cells)</button>
+            <button type="button" data-preset="giraffe_fwd" class="preset-btn">🦒 Forward Giraffe (4,1 Jump)</button>
+          </div>
+        </div>
+
+        <!-- Simulation Settings -->
+        <div class="section settings-grid">
+          <div class="field">
+            <label for="select-origin-seed" class="label-seed">Origin Seed at n = 0</label>
+            <select id="select-origin-seed" class="select-seed">
+              <option value="null" selected>Null Seed A(0) = ∅ (No Origin Attacks)</option>
+              <option value="1">u₀ = Up (0, +1) (Legacy / A392177)</option>
+              <option value="0">u₀ = Right (+1, 0) (Step 0→1)</option>
+              <option value="2">u₀ = Left (-1, 0)</option>
+              <option value="3">u₀ = Down (0, -1)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="select-num-colors">Number of Colors (Players)</label>
+            <select id="select-num-colors">
+              <option value="2" selected>2 Colors (Black, Red)</option>
+              <option value="3">3 Colors (Black, Red, Yellow)</option>
+              <option value="4">4 Colors (Black, Red, Yellow, Purple)</option>
+              <option value="5">5 Colors (Black, Red, Yellow, Purple, Cyan)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="select-size">Grid Size (Spiral Cells)</label>
+            <select id="select-size">
+              <option value="251">251 × 251 (63,001 cells)</option>
+              <option value="501">501 × 501 (251,001 cells)</option>
+              <option value="1001">1001 × 1001 (1,002,001 cells)</option>
+              <option value="1501" selected>1501 × 1501 (2,253,001 cells)</option>
+              <option value="2501">2501 × 2501 (6,255,001 cells)</option>
+              <option value="5001">5001 × 5001 (25,010,001 cells)</option>
+              <option value="10001">10001 × 10001 (100,020,001 cells)</option>
+              <option value="25001">25001 × 25001 (625,050,001 cells)</option>
+              <option value="50001">50001 × 50001 (2,500,100,001 cells)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="select-rotation-mode">Directional Rotation Rule</label>
+            <select id="select-rotation-mode">
+              <option value="heading" selected>Rotate with Heading (Up→Top, Left→Left)</option>
+              <option value="fixed">No Rotation (Fixed Orientation)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="select-attack-rule">Attack Rule</label>
+            <select id="select-attack-rule">
+              <option value="outgoing" selected>Placed Pieces Attack (paper's rule)</option>
+              <option value="incoming">Candidate Must Not Attack Opponents</option>
+              <option value="mutual">Mutual (Either Check Forbids)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="select-palette">Color Palette</label>
+            <select id="select-palette">
+              <option value="oeis" selected>Classic Vibrant (Black / Red / Yellow / Purple / Cyan)</option>
+              <option value="modern">Modern Slate (Charcoal / Rose / Amber / Violet / Teal)</option>
+              <option value="high_contrast">High Contrast (Black / Red / Gold / Purple / Cyan)</option>
+            </select>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: Rendered Spiral Image, Stats & Sequence Inspector -->
+      <section class="card panel col-right">
+        <!-- Top Bar of Renderer (Dynamic Color Swatches) -->
+        <div class="row-between wrap" style="gap: 0.5rem;">
+          <div id="dynamic-stats-bar" class="stats-bar">
+            <!-- Populated dynamically by JS for 2..5 colors + Gray -->
+          </div>
+          <div class="view-tools">
+            <label class="check-label">
+              <input type="checkbox" id="chk-crosshair" />
+              <span>Origin Axes</span>
+            </label>
+            <span id="stat-time" class="time-pill">0 ms</span>
+          </div>
+        </div>
+
+        <!-- Exactness note: shown for 3–5 colors, the non-paper attack rules, or a failed edge check. -->
+        <div id="exactness-note" class="note hidden" role="status" aria-live="polite"></div>
+
+        <!-- Canvas Viewport Container -->
+        <div id="canvas-viewport" class="viewport">
+          <canvas id="spiral-canvas"></canvas>
+
+          <!-- Floating Hover Inspector Pill -->
+          <div id="hover-readout" class="float-pill hidden">(0, 0) · Cell #0</div>
+
+          <!-- Zoom Indicator Pill -->
+          <div id="zoom-readout" class="float-pill">1.0× (Scroll to zoom, drag to pan)</div>
+        </div>
+
+        <!-- Sequence Preview Footer (Dynamic for 2..5 Players + Gray) -->
+        <div id="dynamic-sequences-container" class="sequences">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const GRID_DIM = 9;
+    const CENTER = 4;
+    const pattern9x9 = Array.from({ length: GRID_DIM }, () => Array(GRID_DIM).fill(false));
+
+    const PLAYER_META = [
+      { id: 1, name: 'Black', swatch: '#000000', border: '1px solid rgba(255,255,255,0.3)' },
+      { id: 2, name: 'Red', swatch: '#e61e1e', border: 'none' },
+      { id: 3, name: 'Yellow', swatch: '#eab308', border: 'none' },
+      { id: 4, name: 'Purple', swatch: '#a855f7', border: 'none' },
+      { id: 5, name: 'Cyan', swatch: '#06b6d4', border: 'none' }
+    ];
+
+    // Offsets are stored as editor [row, col] = [dr, dc] with dr = -Δfwd and
+    // dc = Δright. fromPaper converts the paper's (Δright, Δfwd) pairs (§2.2).
+    function fromPaper(pairs) {
+      return pairs.map(([right, fwd]) => [-fwd, right]);
+    }
+
+    const PRESETS = {
+      // Pieces of the paper (Table 1), as (Δright, Δfwd).
+      p6: fromPaper([[2, 4], [1, 3], [1, 2], [-4, -1]]),
+      k_in: fromPaper([[-1, -2], [-1, 2], [-2, -1], [-2, 1]]),
+      p1: fromPaper([[1, 3], [1, 2], [-2, 1], [3, 0], [3, -1], [3, -2], [-3, -3], [1, -3]]),
+      p2: fromPaper([[1, 4], [-2, 3], [1, 3], [-3, 2], [-2, 1], [-2, -4]]),
+      p3: fromPaper([[0, -2], [1, -2], [-4, -3], [1, -3], [3, -4]]),
+      p4: fromPaper([[-3, 4], [1, 0], [1, -3], [-2, -4]]),
+      p5: fromPaper([[4, 4], [1, 3], [-4, 2], [-1, 0], [4, 0], [-1, -2], [3, -2], [-2, -3], [1, -3]]),
+      kfwd_plumes: [
+        [-1, 3], [-2, 1], [-2, 2], [-1, -3], [-3, -2]
+      ],
+      organic_tiger: [
+        [-1, 2], [2, 3], [2, -1], [-2, -1], [-1, 3], [-2, -4], [1, 1], [4, 0], [-4, -3]
+      ],
+      organic_ribbons: [
+        [0, -3], [-3, -2], [1, 2], [3, 2], [1, -4], [-3, 0], [3, 3], [-1, 2], [0, 2]
+      ],
+      organic_coral: [
+        [-2, -4], [3, 0], [3, 3], [-1, 2], [-3, -4], [4, -2], [1, 3], [2, -1]
+      ],
+      organic_labyrinth: [
+        [2, -3], [-1, -4], [1, 3], [-1, -1], [2, 0], [0, 4], [-3, -3], [-4, 2], [-2, 0], [2, 1]
+      ],
+      organic_woodgrain: [
+        [3, 2], [-3, 0], [-1, -4], [-1, -1], [3, 3], [-1, 0], [0, 2]
+      ],
+      knight_sym: [
+        [-2, -1], [-2, 1],
+        [-1, -2], [-1, 2],
+        [1, -2],  [1, 2],
+        [2, -1],  [2, 1]
+      ],
+      // K_fwd = {(-1, 2), (1, 2), (-2, 1), (2, 1)} as (Δright, Δfwd).
+      knight_fwd: [
+        [-2, -1], [-2, 1],
+        [-1, -2], [-1, 2]
+      ],
+      knight_bwd: [
+        [1, -2], [1, 2],
+        [2, -1], [2, 1]
+      ],
+      // K_out = {(1, -2), (1, 2), (2, -1), (2, 1)} as (Δright, Δfwd); the id
+      // knight_right is kept for compatibility.
+      knight_right: [
+        [-2, 1], [-1, 2],
+        [1, 2],  [2, 1]
+      ],
+      giraffe_fwd: [
+        [-4, -1], [-4, 1],
+        [-1, -4], [-1, 4]
+      ]
+    };
+
+    const PALETTES = {
+      // Default: black #000000 and red #E61E1E, as in the paper's figures.
+      oeis: {
+        colors: [
+          [0, 0, 0],
+          [230, 30, 30],
+          [234, 179, 8],
+          [147, 51, 234],
+          [6, 182, 212]
+        ],
+        gray: [148, 148, 148]
+      },
+      modern: {
+        colors: [
+          [17, 24, 39],
+          [244, 63, 94],
+          [250, 204, 21],
+          [168, 85, 247],
+          [34, 211, 238]
+        ],
+        gray: [148, 163, 184]
+      },
+      high_contrast: {
+        colors: [
+          [0, 0, 0],
+          [255, 0, 0],
+          [255, 200, 0],
+          [165, 0, 255],
+          [0, 195, 255]
+        ],
+        gray: [240, 240, 240]
+      }
+    };
+
+    const EXPECTED_A392177_PREFIX =
+      '0, 2, 5, 9, 11, 15, 20, 21, 30, 31, 36, 40, 42, 47, 48, 50, 56, 61, 65, 67, 69, 70';
+
+    const spiralCache = new Map();
+
+    function coordsToSpiralIndex(x, y) {
+      if (x === 0 && y === 0) return 0;
+      const k = Math.max(Math.abs(x), Math.abs(y));
+      const base = (2 * k - 1) * (2 * k - 1) - 1;
+      if (x === k && y > -k) return base + (y + k);
+      if (y === k && x < k) return base + 2 * k + (k - x);
+      if (x === -k && y < k) return base + 4 * k + (k - y);
+      return base + 6 * k + (x + k);
+    }
+
+    function getSpiralData(visibleSide) {
+      if (spiralCache.has(visibleSide)) {
+        return spiralCache.get(visibleSide);
+      }
+      if (visibleSide > 1501) {
+        for (const k of spiralCache.keys()) {
+          if (k > 1501) spiralCache.delete(k);
+        }
+      }
+      const pad = 20;
+      const simSide = visibleSide + 2 * pad;
+      const simSpan = visibleSide + 16;
+      const simN = simSpan * simSpan;
+      const visibleN = visibleSide * visibleSide;
+      const half = (simSide - 1) >> 1;
+
+      const spiralToGrid = new Int32Array(simN);
+      const spiralDir = new Uint8Array(simN);
+
+      let x = 0, y = 0, dir = 0, len = 1, idx = 1;
+      const dx = [1, 0, -1, 0];
+      const dy = [0, 1, 0, -1];
+
+      const g0 = half + half * simSide;
+      spiralToGrid[0] = g0;
+      spiralDir[0] = 4; // 4 = Null Seed A(0) = ∅ by default
+
+      while (idx < simN) {
+        for (let s = 0; s < 2; s++) {
+          for (let k = 0; k < len; k++) {
+            if (idx >= simN) break;
+            x += dx[dir];
+            y += dy[dir];
+            const g = (x + half) + (y + half) * simSide;
+            spiralToGrid[idx] = g;
+            spiralDir[idx] = dir;
+            idx++;
+          }
+          dir = (dir + 1) & 3;
+        }
+        len++;
+      }
+
+      const data = {
+        visibleSide,
+        visibleN,
+        simSide,
+        simN,
+        half,
+        spiralToGrid,
+        spiralDir,
+        gridState: new Uint8Array(simSide * simSide),
+        gridAttacked: new Uint8Array(simSide * simSide)
+      };
+      spiralCache.set(visibleSide, data);
+      return data;
+    }
+
+    function rotateOffsetForDir(dr, dc, dir, rotationMode) {
+      const ux = dc;
+      const uy = -dr;
+
+      if (rotationMode === 'fixed') {
+        return [ux, uy];
+      }
+      switch (dir) {
+        case 1: return [ux, uy];
+        case 2: return [-uy, ux];
+        case 3: return [-ux, -uy];
+        case 0: return [uy, -ux];
+      }
+      return [ux, uy];
+    }
+
+    function buildDirDeltas(baseOffsets, rotationMode, simSide) {
+      const deltasByDir = [0, 1, 2, 3].map((dir) => {
+        const arr = new Int32Array(baseOffsets.length);
+        for (let i = 0; i < baseOffsets.length; i++) {
+          const [dr, dc] = baseOffsets[i];
+          const [dx, dy] = rotateOffsetForDir(dr, dc, dir, rotationMode);
+          arr[i] = dx + dy * simSide;
+        }
+        return arr;
+      });
+      // Slot 4 is the Null Seed A(0) = ∅ (empty attack set at the origin)
+      deltasByDir.push(new Int32Array(0));
+      return deltasByDir;
+    }
+
+    function getOriginDirCode() {
+      const val = document.getElementById('select-origin-seed').value;
+      return val === 'null' ? 4 : parseInt(val, 10);
+    }
+
+    function getBaseOffsets() {
+      const list = [];
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          if (r === CENTER && c === CENTER) continue;
+          if (pattern9x9[r][c]) {
+            list.push([r - CENTER, c - CENTER]);
+          }
+        }
+      }
+      return list;
+    }
+
+    function setBaseOffsets(coords) {
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          pattern9x9[r][c] = false;
+        }
+      }
+      for (const [dr, dc] of coords) {
+        const r = CENTER + dr;
+        const c = CENTER + dc;
+        if (r >= 0 && r < GRID_DIM && c >= 0 && c < GRID_DIM && !(r === CENTER && c === CENTER)) {
+          pattern9x9[r][c] = true;
+        }
+      }
+    }
+
+    const gridContainer = document.getElementById('pattern-grid-9x9');
+    const gridButtons = Array.from({ length: GRID_DIM }, () => Array(GRID_DIM).fill(null));
+
+    function initGridUI() {
+      gridContainer.innerHTML = '';
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          const dr = r - CENTER;
+          const dc = c - CENTER;
+          const fwd = -dr;
+          const right = dc;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = `cell-btn-${r}-${c}`;
+
+          if (r === CENTER && c === CENTER) {
+            btn.className = 'cell-btn cell-center';
+            btn.textContent = '♞↑';
+            btn.title = 'Center Piece (Moving Up)';
+          } else {
+            btn.className = 'cell-btn cell-off';
+            btn.title = `(Δright, Δfwd) = (${right}, ${fwd}) · Cartesian (dx=${right >= 0 ? '+' + right : right}, dy=${fwd >= 0 ? '+' + fwd : fwd})`;
+            btn.addEventListener('click', () => {
+              pattern9x9[r][c] = !pattern9x9[r][c];
+              syncGridUI();
+              runSimulationAndRender();
+            });
+          }
+          gridButtons[r][c] = btn;
+          gridContainer.appendChild(btn);
+        }
+      }
+    }
+
+    function syncColorCountButtons() {
+      const current = document.getElementById('select-num-colors').value;
+      document.querySelectorAll('.color-count-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-color-btn') === current);
+      });
+    }
+
+    // Canonical string of a set of [dr, dc] offsets, independent of order.
+    function offsetsKey(coords) {
+      return coords.map(([dr, dc]) => `${dr},${dc}`).sort().join(';');
+    }
+
+    // Highlights the preset button(s) whose pattern equals the current one.
+    function syncPresetButtons(baseOffsets) {
+      const key = offsetsKey(baseOffsets);
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        const coords = PRESETS[btn.getAttribute('data-preset')];
+        btn.classList.toggle('selected', !!coords && coords.length > 0 && offsetsKey(coords) === key);
+      });
+    }
+
+    function syncGridUI() {
+      syncColorCountButtons();
+      syncPresetButtons(getBaseOffsets());
+      let count = 0;
+      const offsetsFormatted = [];
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          if (r === CENTER && c === CENTER) continue;
+          const dr = r - CENTER;
+          const dc = c - CENTER;
+          const active = pattern9x9[r][c];
+          const btn = gridButtons[r][c];
+          const isKnightRing = (Math.abs(dr) === 2 && Math.abs(dc) === 1) ||
+                               (Math.abs(dr) === 1 && Math.abs(dc) === 2);
+          const isOuter9x9 = Math.abs(dr) === 4 || Math.abs(dc) === 4;
+
+          if (active) {
+            count++;
+            // (Δright, Δfwd): the order used in the paper and by the analyzer CLI.
+            offsetsFormatted.push(`(${dc}, ${-dr})`);
+            btn.className = 'cell-btn cell-on';
+            btn.textContent = '×';
+          } else {
+            let ringStyle = 'cell-off';
+            if (isKnightRing) {
+              ringStyle = 'cell-ring';
+            } else if (isOuter9x9) {
+              ringStyle = 'cell-outer';
+            }
+            btn.className = 'cell-btn ' + ringStyle;
+            btn.textContent = '·';
+          }
+        }
+      }
+      document.getElementById('active-cell-count').textContent = `${count} ${count === 1 ? 'cell' : 'cells'}`;
+      document.getElementById('k-coord-readout').textContent =
+        `P = {${offsetsFormatted.join(', ')}}`;
+      renderMiniPreviews();
+    }
+
+    function renderMiniPreviews() {
+      const rotationMode = document.getElementById('select-rotation-mode').value;
+      const baseOffsets = getBaseOffsets();
+
+      for (let dir = 0; dir < 4; dir++) {
+        const container = document.getElementById(`mini-preview-${dir}`);
+        container.innerHTML = '';
+        const activeSet = new Set();
+        for (const [dr, dc] of baseOffsets) {
+          const [dx, dy] = rotateOffsetForDir(dr, dc, dir, rotationMode);
+          const mr = CENTER - dy;
+          const mc = CENTER + dx;
+          activeSet.add(`${mr},${mc}`);
+        }
+
+        for (let r = 0; r < GRID_DIM; r++) {
+          for (let c = 0; c < GRID_DIM; c++) {
+            const cell = document.createElement('div');
+            if (r === CENTER && c === CENTER) {
+              cell.className = 'mini mini-center';
+            } else if (activeSet.has(`${r},${c}`)) {
+              cell.className = 'mini mini-on';
+            } else {
+              cell.className = 'mini mini-off';
+            }
+            container.appendChild(cell);
+          }
+        }
+      }
+    }
+
+    function evaluateOrganicScore(baseOffsets, rotationMode, numColors = 2) {
+      if (!baseOffsets.length) return { score: 0, orthoCoh: 0, isotropy: 0, grayFrac: 0 };
+      const probeSide = 251;
+      const data = getSpiralData(probeSide);
+      const { visibleN, simSide, simN, half, spiralToGrid, spiralDir, gridState, gridAttacked } = data;
+
+      gridState.fill(0);
+      gridAttacked.fill(0);
+      spiralDir[0] = getOriginDirCode();
+
+      const dirDeltas = buildDirDeltas(baseOffsets, rotationMode, simSide);
+      const ptrs = new Int32Array(numColors);
+      const allMask = (1 << numColors) - 1;
+
+      while (true) {
+        let anyBelowVisible = false;
+        let anyPlaced = false;
+        for (let p = 0; p < numColors; p++) {
+          const playerId = p + 1;
+          const bit = 1 << p;
+          const oppMask = allMask ^ bit;
+          let ptr = ptrs[p];
+          while (ptr < simN) {
+            const g = spiralToGrid[ptr];
+            if (gridState[g] === 0 && (gridAttacked[g] & oppMask) === 0) break;
+            ptr++;
+          }
+          if (ptr < simN) {
+            const g = spiralToGrid[ptr];
+            gridState[g] = playerId;
+            const deltas = dirDeltas[spiralDir[ptr]];
+            for (let i = 0; i < deltas.length; i++) {
+              gridAttacked[g + deltas[i]] |= bit;
+            }
+            ptr++;
+            anyPlaced = true;
+          }
+          ptrs[p] = ptr;
+          if (ptr < visibleN) anyBelowVisible = true;
+        }
+        if (!anyBelowVisible || !anyPlaced) break;
+      }
+
+      let total = 0, gCnt = 0, orthoSame = 0, shortCoh = 0;
+      const raySame = [0, 0, 0, 0];
+      const rayOffsets = [12, 12 * simSide, 9 + 9 * simSide, 9 - 9 * simSide];
+      const secCounts = Array.from({ length: 4 }, () => new Int32Array(numColors + 1));
+
+      for (let y = -100; y <= 100; y += 3) {
+        const rOff = (y + half) * simSide + half;
+        for (let x = -100; x <= 100; x += 3) {
+          if (x * x + y * y < 25 * 25) continue;
+          total++;
+          const idx = rOff + x;
+          const st = gridState[idx];
+          if (st === 0) gCnt++;
+
+          const sec = x > Math.abs(y) ? 0 : (y > Math.abs(x) ? 1 : (x < -Math.abs(y) ? 2 : 3));
+          secCounts[sec][st]++;
+
+          if (st === gridState[idx + 1]) { orthoSame++; shortCoh++; }
+          if (st === gridState[idx + simSide]) { orthoSame++; shortCoh++; }
+          if (st === gridState[idx + 2 + 2 * simSide]) shortCoh++;
+          if (st === gridState[idx + 2 - 2 * simSide]) shortCoh++;
+
+          for (let d = 0; d < 4; d++) {
+            if (st === gridState[idx + rayOffsets[d]]) raySame[d]++;
+          }
+        }
+      }
+
+      const grayFrac = gCnt / total;
+      if (grayFrac < 0.02 || grayFrac > 0.65) {
+        return { score: 0.05, orthoCoh: orthoSame / (2 * total), isotropy: 0, grayFrac };
+      }
+
+      let monoSectors = 0;
+      for (let s = 0; s < 4; s++) {
+        let sum = 0, maxC = 0;
+        for (let c = 0; c <= numColors; c++) {
+          sum += secCounts[s][c];
+          if (secCounts[s][c] > maxC) maxC = secCounts[s][c];
+        }
+        if (maxC / (sum || 1) > 0.88) monoSectors++;
+      }
+
+      const orthoCoh = orthoSame / (2 * total);
+      const localSmooth = shortCoh / (4 * total);
+      const rayFracs = raySame.map((c) => c / total);
+      const maxRay = Math.max(...rayFracs);
+      const minRay = Math.min(...rayFracs);
+      const isotropy = Math.max(0, 1.0 - (maxRay - minRay));
+      const nonLinearity = Math.max(0.1, 1.0 - Math.max(0, maxRay - 0.62) * 2.2);
+      const sectorPenalty = monoSectors >= 2 ? 0.25 : 1.0;
+      const checkerboardPenalty = orthoCoh < (numColors === 2 ? 0.52 : 0.38) ? 0.15 : 1.0;
+
+      const rawScore =
+        100 * orthoCoh * localSmooth * isotropy * nonLinearity * sectorPenalty * checkerboardPenalty *
+        (1 + 0.45 * Math.sin((Math.min(grayFrac, 0.45) * Math.PI) / 0.45));
+
+      return {
+        score: Math.min(99.9, Math.max(0, rawScore)),
+        orthoCoh,
+        isotropy,
+        grayFrac
+      };
+    }
+
+    const oddPool = [];
+    const evenPool = [];
+    for (let dr = -4; dr <= 4; dr++) {
+      for (let dc = -4; dc <= 4; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        if (((Math.abs(dr) + Math.abs(dc)) & 1) === 1) {
+          oddPool.push([dr, dc]);
+        } else {
+          evenPool.push([dr, dc]);
+        }
+      }
+    }
+
+    function discoverOrganicPattern() {
+      const rotationMode = document.getElementById('select-rotation-mode').value;
+      const numColors = parseInt(document.getElementById('select-num-colors').value, 10);
+      let bestCoords = null;
+      let bestScore = -1;
+
+      for (let t = 0; t < 32; t++) {
+        const numOdd = 2 + Math.floor(Math.random() * 4);
+        const numEven = 2 + Math.floor(Math.random() * 4);
+        const candidate = [];
+        const used = new Set();
+
+        while (candidate.length < numOdd) {
+          const p = oddPool[Math.floor(Math.random() * oddPool.length)];
+          const key = `${p[0]},${p[1]}`;
+          if (!used.has(key)) {
+            used.add(key);
+            candidate.push(p);
+          }
+        }
+        while (candidate.length < numOdd + numEven) {
+          const p = evenPool[Math.floor(Math.random() * evenPool.length)];
+          const key = `${p[0]},${p[1]}`;
+          if (!used.has(key)) {
+            used.add(key);
+            candidate.push(p);
+          }
+        }
+
+        const metrics = evaluateOrganicScore(candidate, rotationMode, numColors);
+        if (metrics.score > bestScore) {
+          bestScore = metrics.score;
+          bestCoords = candidate;
+        }
+      }
+
+      if (bestCoords) {
+        if (document.getElementById('chk-auto-1500').checked) {
+          document.getElementById('select-size').value = '1501';
+        }
+        setBaseOffsets(bestCoords);
+        syncGridUI();
+        runSimulationAndRender();
+      }
+    }
+
+    function mutateCurrentPattern() {
+      const rotationMode = document.getElementById('select-rotation-mode').value;
+      const numColors = parseInt(document.getElementById('select-num-colors').value, 10);
+      const current = getBaseOffsets();
+      if (current.length === 0) {
+        discoverOrganicPattern();
+        return;
+      }
+
+      let bestCoords = current;
+      let bestScore = evaluateOrganicScore(current, rotationMode, numColors).score;
+      const allPool = [...oddPool, ...evenPool];
+
+      for (let m = 0; m < 26; m++) {
+        const next = current.map((pair) => [...pair]);
+        const roll = Math.random();
+        if (roll < 0.35 && next.length < 11) {
+          const p = allPool[Math.floor(Math.random() * allPool.length)];
+          if (!next.some(([r, c]) => r === p[0] && c === p[1])) {
+            next.push(p);
+          }
+        } else if (roll < 0.60 && next.length > 4) {
+          next.splice(Math.floor(Math.random() * next.length), 1);
+        } else {
+          const idx = Math.floor(Math.random() * next.length);
+          const p = allPool[Math.floor(Math.random() * allPool.length)];
+          if (!next.some(([r, c]) => r === p[0] && c === p[1])) {
+            next[idx] = p;
+          }
+        }
+
+        const res = evaluateOrganicScore(next, rotationMode, numColors);
+        if (res.score > bestScore) {
+          bestScore = res.score;
+          bestCoords = next;
+        }
+      }
+
+      setBaseOffsets(bestCoords);
+      syncGridUI();
+      runSimulationAndRender();
+    }
+
+    function applyPreset(presetKey, isOrganic) {
+      const coords = PRESETS[presetKey] || [];
+      setBaseOffsets(coords);
+      // Every preset is defined for the paper's rotation rule.
+      document.getElementById('select-rotation-mode').value = 'heading';
+      if (presetKey === 'knight_sym') {
+        // In OEIS A392177, the origin knight at n=0 attacks its 8 neighbors
+        document.getElementById('select-origin-seed').value = '1';
+      } else {
+        // Every other preset is defined under the canonical Null Seed; do not
+        // let a seed chosen for the knight leak into the next preset.
+        document.getElementById('select-origin-seed').value = 'null';
+      }
+      if (isOrganic && document.getElementById('chk-auto-1500').checked) {
+        document.getElementById('select-size').value = '1501';
+      }
+      syncGridUI();
+      runSimulationAndRender();
+    }
+
+    function coordsToSpiralDir(x, y, originCode) {
+      if (x === 0 && y === 0) return originCode;
+      const k = Math.max(Math.abs(x), Math.abs(y));
+      if (x === k && y === 1 - k) return 0;
+      if (x === k && y > 1 - k) return 1;
+      if (y === k && x < k) return 2;
+      if (x === -k && y < k) return 3;
+      return 0;
+    }
+
+    function buildDirDeltasFloat(baseOffsets, rotationMode, simSide) {
+      const deltasByDir = [0, 1, 2, 3].map((dir) => {
+        const arr = new Array(baseOffsets.length);
+        for (let i = 0; i < baseOffsets.length; i++) {
+          const [dr, dc] = baseOffsets[i];
+          const [dx, dy] = rotateOffsetForDir(dr, dc, dir, rotationMode);
+          arr[i] = dx + dy * simSide;
+        }
+        return arr;
+      });
+      deltasByDir.push([]);
+      return deltasByDir;
+    }
+
+    const mainCanvas = document.getElementById('spiral-canvas');
+    const mainCtx = mainCanvas.getContext('2d');
+    let viewportImgData = null;
+
+    let currentSimData = null;
+    let activeJobId = 0;
+    let zoom = 1;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    let cachedLargeBoard = null;
+    let cachedLargeSide = 0;
+
+    function allocatePackedBoard(visibleSide) {
+      const pad = 12;
+      const simSide = visibleSide + 2 * pad;
+      const simSpan = visibleSide + 12;
+      const simN = simSpan * simSpan;
+      const visibleN = visibleSide * visibleSide;
+      const half = (simSide - 1) >> 1;
+      const totalCells = simSide * simSide;
+
+      if (cachedLargeBoard && cachedLargeSide === simSide) {
+        cachedLargeBoard.fill(0);
+      } else {
+        cachedLargeBoard = null;
+        cachedLargeSide = 0;
+        cachedLargeBoard = new Uint8Array(totalCells);
+        cachedLargeSide = simSide;
+      }
+      return {
+        visibleSide,
+        visibleN,
+        simSide,
+        simN,
+        half,
+        board: cachedLargeBoard
+      };
+    }
+
+    function updateStatsAndSequencesUI(numColors, visibleN, counts, seqs, elapsedText, isRunning) {
+      document.getElementById('stat-time').textContent = elapsedText;
+
+      const statsBar = document.getElementById('dynamic-stats-bar');
+      let statsHtml = '';
+      let placedSum = 0;
+      for (let p = 0; p < numColors; p++) {
+        const meta = PLAYER_META[p];
+        const cnt = counts[p + 1];
+        placedSum += cnt;
+        const pct = ((cnt / visibleN) * 100).toFixed(1);
+        statsHtml += `
+          <div class="stat">
+            <span class="swatch" style="background:${meta.swatch};border:${meta.border};"></span>
+            <span class="muted">${meta.name}:</span>
+            <strong class="mono strong-fg">${cnt.toLocaleString()} (${pct}%)</strong>
+          </div>
+        `;
+      }
+      const grayCnt = isRunning ? Math.max(0, counts[0]) : Math.max(0, visibleN - placedSum);
+      const grayPct = ((grayCnt / visibleN) * 100).toFixed(1);
+      statsHtml += `
+        <div class="stat">
+          <span class="swatch" style="background:#888888;"></span>
+          <span class="muted">Gray (Empty):</span>
+          <strong class="mono strong-fg">${grayCnt.toLocaleString()} (${grayPct}%)</strong>
+        </div>
+      `;
+      statsBar.innerHTML = statsHtml;
+
+      if (!isRunning && seqs) {
+        const seqContainer = document.getElementById('dynamic-sequences-container');
+        let seqHtml = '<div class="seq-grid">';
+        for (let p = 0; p < numColors; p++) {
+          const meta = PLAYER_META[p];
+          const listStr = seqs[p + 1].join(', ') + (seqs[p + 1].length ? ', ...' : 'none');
+          seqHtml += `
+            <div class="seq-item">
+              <div class="seq-title strong-fg">
+                <span class="swatch swatch-sm" style="background:${meta.swatch};border:${meta.border};"></span>
+                <span>${meta.name} Sequence (Player #${p + 1}):</span>
+              </div>
+              <div class="seq-box strong-fg">
+                ${listStr}
+              </div>
+            </div>
+          `;
+        }
+        const grayStr = seqs[0].join(', ') + (seqs[0].length ? ', ...' : 'none');
+        seqHtml += `
+          <div class="seq-item">
+            <div class="seq-title muted">
+              <span class="swatch swatch-sm" style="background:#888888;"></span>
+              <span>Unoccupied Gray Cells:</span>
+            </div>
+            <div class="seq-box muted">
+              ${grayStr}
+            </div>
+          </div>
+        </div>`;
+        seqContainer.innerHTML = seqHtml;
+
+        const seqBStr = seqs[1].slice(0, 22).join(', ');
+        const badge = document.getElementById('oeis-match-badge');
+        const seedLabel = document.getElementById('select-origin-seed').value === 'null' ? 'Null Seed A(0)=∅' : 'Seeded u₀';
+        if (numColors === 2 && seqBStr === EXPECTED_A392177_PREFIX) {
+          badge.className = 'badge badge-ok';
+          badge.textContent = '✓ Matches OEIS A392177 (Knight Test)';
+        } else {
+          badge.className = 'badge badge-info';
+          badge.textContent = `✦ ${numColors}-Color · ${seedLabel}`;
+        }
+      }
+    }
+
+    // Explains how far the rendered board is guaranteed to be exact.
+    // edgeExact: true when no player reached the end of the simulated margin
+    // before every player had passed the visible board (see
+    // runSimulationAndRender), false when one did, null while still running.
+    function updateExactnessNote(numColors, attackRule, edgeExact) {
+      const note = document.getElementById('exactness-note');
+      const lemmaApplies = numColors === 2 && attackRule === 'outgoing';
+      if (edgeExact === false) {
+        note.className = 'note note-bad';
+        note.textContent =
+          '⚠ A player reached the end of the simulated margin before every player had passed the visible ' +
+          'board, so cells near the edge of this board may differ from the unbounded game.';
+        return;
+      }
+      if (lemmaApplies) {
+        note.className = 'note hidden';
+        note.textContent = '';
+        return;
+      }
+      const why = numColors > 2
+        ? `With ${numColors} colors the balance bound of the paper (Lemma 2.3, two players) does not apply.`
+        : 'With this attack rule the balance bound of the paper (Lemma 2.3) does not apply.';
+      note.className = 'note';
+      note.textContent = why + (edgeExact === true
+        ? ' Run-time check passed: every player passed the visible board before any player reached the ' +
+          'end of the simulated margin, so the board shown is exact.'
+        : ' The board is checked for exactness at the edge when the run finishes.');
+    }
+
+    function runSimulationAndRender() {
+      const jobId = ++activeJobId;
+      const numColors = parseInt(document.getElementById('select-num-colors').value, 10);
+      const visibleSide = parseInt(document.getElementById('select-size').value, 10);
+      const rotationMode = document.getElementById('select-rotation-mode').value;
+      const attackRule = document.getElementById('select-attack-rule').value;
+      const originDirCode = getOriginDirCode();
+
+      const baseOffsets = getBaseOffsets();
+      const orgMetrics = evaluateOrganicScore(baseOffsets, rotationMode, numColors);
+      const orgBadge = document.getElementById('organic-score-badge');
+      orgBadge.textContent =
+        `Organic Score: ${orgMetrics.score.toFixed(1)} · Smooth ${(orgMetrics.orthoCoh * 100).toFixed(0)}%`;
+
+      let data;
+      try {
+        data = allocatePackedBoard(visibleSide);
+      } catch (err) {
+        document.getElementById('stat-time').textContent = `RAM limit reached for ${visibleSide}×${visibleSide}`;
+        return;
+      }
+      data.originDirCode = originDirCode;
+      data.numColors = numColors;
+      currentSimData = data;
+      updateExactnessNote(numColors, attackRule, null);
+
+      const { visibleN, simSide, simN, half, board } = data;
+      const dGrid = [1, simSide, -1, -simSide];
+      const dirDeltas = buildDirDeltasFloat(baseOffsets, rotationMode, simSide);
+      const g0 = half + half * simSide;
+
+      const cursors = Array.from({ length: numColors }, (_, p) => ({
+        playerId: p + 1,
+        attackBitShift: 1 << (p + 3),
+        forbidMask: 7 | (((((1 << numColors) - 1) ^ (1 << p)) << 3)),
+        idx: 0,
+        g: g0,
+        curDir: originDirCode,
+        nextDir: 0,
+        segLen: 1,
+        segRem: 1,
+        leg: 0
+      }));
+
+      const counts = new Float64Array(numColors + 1);
+      const maxTerms = 22;
+      const seqs = Array.from({ length: numColors + 1 }, () => []);
+      // Every cell before all the pointers is final (occupancy and attacks only
+      // grow), and the simulation equals the unbounded game until a pointer
+      // reaches the end of the simulated region (index simN). edgeExact records,
+      // at that moment, whether every pointer had already passed the visible
+      // board; if no pointer ever reaches simN the board is exact as well. For
+      // two colors and the paper's rule, Lemma 2.3 bounds the pointer gap by
+      // about d <= 4 shells, less than the margin of 6 shells, so the check is
+      // not expected to fail; for 3-5 colors or the other attack rules no such
+      // bound is known and the check is the only guarantee.
+      let edgeExact = null;
+
+      const checkOutgoing = attackRule === 'outgoing' || attackRule === 'mutual';
+      const checkIncoming = attackRule === 'incoming' || attackRule === 'mutual';
+      const t0 = performance.now();
+
+      function collectGraySeq() {
+        let idx = 0, g = g0, nextDir = 0, segLen = 1, segRem = 1, leg = 0;
+        const limit = Math.min(visibleN, 5000);
+        while (idx < limit && seqs[0].length < maxTerms) {
+          if ((board[g] & 7) === 0) seqs[0].push(idx);
+          g += dGrid[nextDir];
+          idx++;
+          if (--segRem === 0) {
+            nextDir = (nextDir + 1) & 3;
+            if (leg) { segLen++; leg = 0; } else { leg = 1; }
+            segRem = segLen;
+          }
+        }
+      }
+
+      // Advance a batch of rounds; returns true when finished
+      function stepSimulationBatch(maxOps) {
+        let ops = 0;
+        while (ops < maxOps) {
+          let anyBelowVisible = false;
+          let anyPlaced = false;
+
+          for (let p = 0; p < numColors; p++) {
+            const c = cursors[p];
+            const playerId = c.playerId;
+            const forbidMask = c.forbidMask;
+            const attackBitShift = c.attackBitShift;
+
+            if (!checkIncoming) {
+              while (c.idx < simN && (board[c.g] & forbidMask) !== 0) {
+                c.g += dGrid[c.nextDir];
+                c.curDir = c.nextDir;
+                c.idx++;
+                if (--c.segRem === 0) {
+                  c.nextDir = (c.nextDir + 1) & 3;
+                  if (c.leg) { c.segLen++; c.leg = 0; } else { c.leg = 1; }
+                  c.segRem = c.segLen;
+                }
+                ops++;
+              }
+            } else {
+              while (c.idx < simN) {
+                ops++;
+                const bVal = board[c.g];
+                if ((bVal & 7) === 0) {
+                  let attacked = checkOutgoing && (bVal & forbidMask) !== 0;
+                  if (!attacked) {
+                    const deltas = dirDeltas[c.curDir];
+                    for (let i = 0; i < deltas.length; i++) {
+                      const st = board[c.g + deltas[i]] & 7;
+                      if (st !== 0 && st !== playerId) {
+                        attacked = true;
+                        break;
+                      }
+                    }
+                  }
+                  if (!attacked) break;
+                }
+                c.g += dGrid[c.nextDir];
+                c.curDir = c.nextDir;
+                c.idx++;
+                if (--c.segRem === 0) {
+                  c.nextDir = (c.nextDir + 1) & 3;
+                  if (c.leg) { c.segLen++; c.leg = 0; } else { c.leg = 1; }
+                  c.segRem = c.segLen;
+                }
+              }
+            }
+
+            if (c.idx < simN) {
+              board[c.g] |= playerId;
+              if (c.idx < visibleN) {
+                counts[playerId]++;
+                if (seqs[playerId].length < maxTerms) seqs[playerId].push(c.idx);
+              }
+              if (checkOutgoing) {
+                const deltas = dirDeltas[c.curDir];
+                for (let i = 0; i < deltas.length; i++) {
+                  board[c.g + deltas[i]] |= attackBitShift;
+                }
+              }
+              c.g += dGrid[c.nextDir];
+              c.curDir = c.nextDir;
+              c.idx++;
+              if (--c.segRem === 0) {
+                c.nextDir = (c.nextDir + 1) & 3;
+                if (c.leg) { c.segLen++; c.leg = 0; } else { c.leg = 1; }
+                c.segRem = c.segLen;
+              }
+              anyPlaced = true;
+              ops += 4;
+            } else if (edgeExact === null) {
+              edgeExact = cursors.every((q) => q.idx >= visibleN);
+            }
+
+            if (c.idx < visibleN) anyBelowVisible = true;
+          }
+
+          if (!anyBelowVisible || !anyPlaced) {
+            if (edgeExact === null) edgeExact = true;
+            return true;
+          }
+        }
+        return false;
+      }
+
+      if (visibleSide <= 2501) {
+        stepSimulationBatch(Infinity);
+        collectGraySeq();
+        const elapsed = Math.round(performance.now() - t0);
+        updateStatsAndSequencesUI(numColors, visibleN, counts, seqs, `${elapsed} ms`, false);
+        updateExactnessNote(numColors, attackRule, edgeExact);
+        drawViewport();
+      } else {
+        // Progressive chunked execution so 5001, 10001, 25001, 50001 never freeze the browser
+        const opsPerFrame = 18000000;
+        function tickChunk() {
+          if (jobId !== activeJobId) return;
+          const done = stepSimulationBatch(opsPerFrame);
+          const minIdx = Math.min(...cursors.map((c) => c.idx), visibleN);
+          let placedSoFar = 0;
+          for (let p = 1; p <= numColors; p++) placedSoFar += counts[p];
+          counts[0] = Math.max(0, minIdx - placedSoFar);
+          const pct = Math.min(100, (minIdx / visibleN) * 100).toFixed(0);
+          const elapsed = Math.round(performance.now() - t0);
+
+          if (!done) {
+            updateStatsAndSequencesUI(numColors, visibleN, counts, null, `${pct}% (${(elapsed / 1000).toFixed(1)}s)`, true);
+            drawViewport();
+            requestAnimationFrame(tickChunk);
+          } else {
+            collectGraySeq();
+            updateStatsAndSequencesUI(numColors, visibleN, counts, seqs, `${elapsed.toLocaleString()} ms`, false);
+            updateExactnessNote(numColors, attackRule, edgeExact);
+            drawViewport();
+          }
+        }
+        requestAnimationFrame(tickChunk);
+      }
+    }
+
+    function renderBoardRegionToImageData(imgData, outW, outH, data, palette, numColors, viewZoom, viewPanX, viewPanY) {
+      const { visibleSide, simSide, half, board } = data;
+      const visHalf = (visibleSide - 1) >> 1;
+      const pixels = imgData.data;
+
+      const rgbR = new Uint8Array(numColors + 1);
+      const rgbG = new Uint8Array(numColors + 1);
+      const rgbB = new Uint8Array(numColors + 1);
+      rgbR[0] = palette.gray[0];
+      rgbG[0] = palette.gray[1];
+      rgbB[0] = palette.gray[2];
+      for (let p = 0; p < numColors; p++) {
+        rgbR[p + 1] = palette.colors[p][0];
+        rgbG[p + 1] = palette.colors[p][1];
+        rgbB[p + 1] = palette.colors[p][2];
+      }
+
+      const halfW = outW / 2;
+      const halfH = outH / 2;
+      const scaleX = visibleSide / (outW * viewZoom);
+      const scaleY = visibleSide / (outH * viewZoom);
+      const originScrX = ((-halfW - viewPanX) / viewZoom + halfW) * (visibleSide / outW);
+      const originScrY = ((-halfH - viewPanY) / viewZoom + halfH) * (visibleSide / outH);
+
+      // Use 2x2 supersampling when zoomed out on large boards (scaleX > 1.5)
+      const useSubsample = scaleX > 1.5;
+      const step0 = scaleX * 0.25;
+      const step1 = scaleX * 0.75;
+
+      let pIdx = 0;
+      for (let py = 0; py < outH; py++) {
+        const baseScrY = originScrY + py * scaleY;
+        const scrY0 = Math.floor(baseScrY);
+        if (scrY0 < 0 || scrY0 >= visibleSide) {
+          for (let px = 0; px < outW; px++) {
+            pixels[pIdx] = 17;
+            pixels[pIdx + 1] = 24;
+            pixels[pIdx + 2] = 39;
+            pixels[pIdx + 3] = 255;
+            pIdx += 4;
+          }
+          continue;
+        }
+
+        if (!useSubsample) {
+          const y = visHalf - scrY0;
+          const rowOff = (y + half) * simSide + half;
+          for (let px = 0; px < outW; px++) {
+            const scrX0 = Math.floor(originScrX + px * scaleX);
+            if (scrX0 < 0 || scrX0 >= visibleSide) {
+              pixels[pIdx] = 17;
+              pixels[pIdx + 1] = 24;
+              pixels[pIdx + 2] = 39;
+              pixels[pIdx + 3] = 255;
+            } else {
+              const st = board[rowOff + (scrX0 - visHalf)] & 7;
+              pixels[pIdx] = rgbR[st];
+              pixels[pIdx + 1] = rgbG[st];
+              pixels[pIdx + 2] = rgbB[st];
+              pixels[pIdx + 3] = 255;
+            }
+            pIdx += 4;
+          }
+        } else {
+          const yA = visHalf - Math.min(visibleSide - 1, Math.floor(baseScrY + step0));
+          const yB = visHalf - Math.min(visibleSide - 1, Math.floor(baseScrY + step1));
+          const rowOffA = (yA + half) * simSide + half;
+          const rowOffB = (yB + half) * simSide + half;
+          for (let px = 0; px < outW; px++) {
+            const baseScrX = originScrX + px * scaleX;
+            if (baseScrX < 0 || baseScrX >= visibleSide) {
+              pixels[pIdx] = 17;
+              pixels[pIdx + 1] = 24;
+              pixels[pIdx + 2] = 39;
+              pixels[pIdx + 3] = 255;
+            } else {
+              const xA = Math.min(visibleSide - 1, Math.floor(baseScrX + step0)) - visHalf;
+              const xB = Math.min(visibleSide - 1, Math.floor(baseScrX + step1)) - visHalf;
+              const s1 = board[rowOffA + xA] & 7;
+              const s2 = board[rowOffA + xB] & 7;
+              const s3 = board[rowOffB + xA] & 7;
+              const s4 = board[rowOffB + xB] & 7;
+              pixels[pIdx] = (rgbR[s1] + rgbR[s2] + rgbR[s3] + rgbR[s4]) >> 2;
+              pixels[pIdx + 1] = (rgbG[s1] + rgbG[s2] + rgbG[s3] + rgbG[s4]) >> 2;
+              pixels[pIdx + 2] = (rgbB[s1] + rgbB[s2] + rgbB[s3] + rgbB[s4]) >> 2;
+              pixels[pIdx + 3] = 255;
+            }
+            pIdx += 4;
+          }
+        }
+      }
+    }
+
+    function drawViewport() {
+      if (!currentSimData) return;
+      const displaySize = 750;
+      if (mainCanvas.width !== displaySize || mainCanvas.height !== displaySize) {
+        mainCanvas.width = displaySize;
+        mainCanvas.height = displaySize;
+        viewportImgData = mainCtx.createImageData(displaySize, displaySize);
+      }
+      if (!viewportImgData) {
+        viewportImgData = mainCtx.createImageData(displaySize, displaySize);
+      }
+
+      const paletteKey = document.getElementById('select-palette').value;
+      const palette = PALETTES[paletteKey] || PALETTES.oeis;
+      const numColors = currentSimData.numColors || 2;
+
+      renderBoardRegionToImageData(
+        viewportImgData,
+        displaySize,
+        displaySize,
+        currentSimData,
+        palette,
+        numColors,
+        zoom,
+        panX,
+        panY
+      );
+      mainCtx.putImageData(viewportImgData, 0, 0);
+
+      if (document.getElementById('chk-crosshair').checked) {
+        mainCtx.save();
+        mainCtx.translate(displaySize / 2 + panX, displaySize / 2 + panY);
+        mainCtx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        mainCtx.lineWidth = 1;
+        mainCtx.beginPath();
+        mainCtx.moveTo(-displaySize * zoom, 0);
+        mainCtx.lineTo(displaySize * zoom, 0);
+        mainCtx.moveTo(0, -displaySize * zoom);
+        mainCtx.lineTo(0, displaySize * zoom);
+        mainCtx.stroke();
+        mainCtx.restore();
+      }
+
+      document.getElementById('zoom-readout').textContent =
+        `${zoom.toFixed(1)}× (Scroll to zoom up to 500×, drag to pan)`;
+    }
+
+    const viewportEl = document.getElementById('canvas-viewport');
+    const hoverReadout = document.getElementById('hover-readout');
+
+    viewportEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.25 : 0.8;
+      const nextZoom = Math.min(500, Math.max(1, zoom * factor));
+      zoom = nextZoom;
+      if (zoom === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      drawViewport();
+    }, { passive: false });
+
+    viewportEl.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      dragStartX = e.clientX - panX;
+      dragStartY = e.clientY - panY;
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (isDragging) {
+        panX = e.clientX - dragStartX;
+        panY = e.clientY - dragStartY;
+        drawViewport();
+      }
+    });
+
+    mainCanvas.addEventListener('mousemove', (e) => {
+      if (!currentSimData) return;
+      const rect = mainCanvas.getBoundingClientRect();
+      const displaySize = mainCanvas.width;
+      const canvasX = ((e.clientX - rect.left) / rect.width) * displaySize;
+      const canvasY = ((e.clientY - rect.top) / rect.height) * displaySize;
+
+      const worldX = (canvasX - displaySize / 2 - panX) / zoom + displaySize / 2;
+      const worldY = (canvasY - displaySize / 2 - panY) / zoom + displaySize / 2;
+
+      const { visibleSide, half, simSide, board, originDirCode } = currentSimData;
+      const scrX = Math.floor((worldX / displaySize) * visibleSide);
+      const scrY = Math.floor((worldY / displaySize) * visibleSide);
+
+      if (scrX >= 0 && scrX < visibleSide && scrY >= 0 && scrY < visibleSide) {
+        const visHalf = (visibleSide - 1) >> 1;
+        const x = scrX - visHalf;
+        const y = visHalf - scrY;
+        const g = (x + half) + (y + half) * simSide;
+        const sIdx = coordsToSpiralIndex(x, y);
+        const st = board[g] & 7;
+        const dirCode = coordsToSpiralDir(x, y, originDirCode);
+        const dirNames = ['→ Right', '↑ Up', '← Left', '↓ Down', '∅ Null Seed'];
+        const stateNames = ['Gray (Empty)', 'Black', 'Red', 'Yellow', 'Purple', 'Cyan'];
+        const dName = dirNames[dirCode] || '';
+        hoverReadout.classList.remove('hidden');
+        hoverReadout.textContent = `(${x}, ${y}) · Spiral #${sIdx.toLocaleString()} · Step ${dName} · ${stateNames[st] || 'Empty'}`;
+      } else {
+        hoverReadout.classList.add('hidden');
+      }
+    });
+
+    mainCanvas.addEventListener('mouseleave', () => {
+      hoverReadout.classList.add('hidden');
+    });
+
+    document.querySelectorAll('.color-count-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('select-num-colors').value = btn.getAttribute('data-color-btn');
+        syncGridUI();
+        runSimulationAndRender();
+      });
+    });
+
+    document.getElementById('btn-discover-organic').addEventListener('click', () => {
+      discoverOrganicPattern();
+    });
+
+    document.getElementById('btn-mutate-organic').addEventListener('click', () => {
+      mutateCurrentPattern();
+    });
+
+    document.getElementById('btn-copy-k').addEventListener('click', () => {
+      const txt = document.getElementById('k-coord-readout').textContent;
+      navigator.clipboard?.writeText(txt);
+      const btn = document.getElementById('btn-copy-k');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy P'; }, 1200);
+    });
+
+    document.getElementById('btn-reset-view').addEventListener('click', () => {
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      drawViewport();
+    });
+
+    document.getElementById('btn-export-png').addEventListener('click', () => {
+      if (!currentSimData) return;
+      const numColors = document.getElementById('select-num-colors').value;
+      const seed = document.getElementById('select-origin-seed').value;
+      const paletteKey = document.getElementById('select-palette').value;
+      const palette = PALETTES[paletteKey] || PALETTES.oeis;
+      const visibleSide = currentSimData.visibleSide;
+      const exportSide = Math.min(visibleSide, 4096);
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = exportSide;
+      exportCanvas.height = exportSide;
+      const exportCtx = exportCanvas.getContext('2d');
+      const exportImg = exportCtx.createImageData(exportSide, exportSide);
+      renderBoardRegionToImageData(exportImg, exportSide, exportSide, currentSimData, palette, currentSimData.numColors || 2, 1, 0, 0);
+      exportCtx.putImageData(exportImg, 0, 0);
+
+      const filename = `directional-chess-spiral-${numColors}colors-seed-${seed}-${visibleSide}x${visibleSide}.png`;
+      if (exportCanvas.toBlob) {
+        exportCanvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }, 'image/png');
+      } else {
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = exportCanvas.toDataURL('image/png');
+        link.click();
+      }
+    });
+
+    document.getElementById('btn-rot-ccw').addEventListener('click', () => {
+      const copy = pattern9x9.map((row) => [...row]);
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          pattern9x9[(GRID_DIM - 1) - c][r] = copy[r][c];
+        }
+      }
+      syncGridUI();
+      runSimulationAndRender();
+    });
+
+    document.getElementById('btn-rot-cw').addEventListener('click', () => {
+      const copy = pattern9x9.map((row) => [...row]);
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          pattern9x9[c][(GRID_DIM - 1) - r] = copy[r][c];
+        }
+      }
+      syncGridUI();
+      runSimulationAndRender();
+    });
+
+    document.getElementById('btn-flip-h').addEventListener('click', () => {
+      for (let r = 0; r < GRID_DIM; r++) {
+        pattern9x9[r].reverse();
+      }
+      syncGridUI();
+      runSimulationAndRender();
+    });
+
+    document.getElementById('btn-flip-v').addEventListener('click', () => {
+      pattern9x9.reverse();
+      syncGridUI();
+      runSimulationAndRender();
+    });
+
+    document.getElementById('btn-symmetrize').addEventListener('click', () => {
+      const copy = pattern9x9.map((row) => [...row]);
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          if (copy[r][c]) {
+            pattern9x9[r][c] = true;
+            pattern9x9[c][(GRID_DIM - 1) - r] = true;
+            pattern9x9[(GRID_DIM - 1) - r][(GRID_DIM - 1) - c] = true;
+            pattern9x9[(GRID_DIM - 1) - c][r] = true;
+          }
+        }
+      }
+      syncGridUI();
+      runSimulationAndRender();
+    });
+
+    document.getElementById('btn-clear-grid').addEventListener('click', () => {
+      for (let r = 0; r < GRID_DIM; r++) {
+        for (let c = 0; c < GRID_DIM; c++) {
+          pattern9x9[r][c] = false;
+        }
+      }
+      syncGridUI();
+      runSimulationAndRender();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyPreset(btn.getAttribute('data-preset'), btn.getAttribute('data-organic') === '1');
+      });
+    });
+
+    ['select-origin-seed', 'select-num-colors', 'select-size', 'select-rotation-mode', 'select-attack-rule', 'select-palette'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', () => {
+        syncGridUI();
+        runSimulationAndRender();
+      });
+    });
+
+    document.getElementById('chk-crosshair').addEventListener('change', () => {
+      drawViewport();
+    });
+
+    initGridUI();
+    // Start with P6, the piece of Sections 4-6 of the paper.
+    applyPreset('p6', false);
+  </script>
+</body>
+</html>

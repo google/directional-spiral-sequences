@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# C++ / Make / CMake build artifacts
+fractal_analyzer/fractal_band_analyzer
+fractal_analyzer/fractal_band_analyzer_test
+fractal_analyzer/build/
+proofs_and_fronts/proof_front_analyzer
+proofs_and_fronts/proof_front_analyzer_test
+proofs_and_fronts/build/
+build/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+
+# Output data & images
+*.csv
+*.ppm
+*.png
+
+# Editor / OS files
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
