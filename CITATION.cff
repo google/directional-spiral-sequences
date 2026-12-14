@@ -1,0 +1,53 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+cff-version: 1.2.0
+message: >-
+  If you use this software, please cite the paper below and, for the exact
+  code, the archived release of this repository.
+title: "directional-spiral-sequences"
+abstract: >-
+  Simulators, a proof-certificate checker, reproduction scripts and a browser
+  app for directional variants of the Red and Black Knights problem on the
+  square spiral (OEIS A392177).
+type: software
+authors:
+  - family-names: Vik
+    given-names: Daniel
+    affiliation: Google
+    orcid: "https://orcid.org/0009-0005-7890-3204"
+license: Apache-2.0
+repository-code: "https://github.com/google/directional-spiral-sequences"
+version: "1.0.0"
+date-released: "2026-12-13"
+keywords:
+  - square spiral
+  - cellular automata
+  - OEIS
+  - computer-assisted proof
+preferred-citation:
+  type: article
+  title: >-
+    Directional Red and Black Pieces on the Square Spiral: Fronts,
+    Logarithmic Spirals and Apparently Fractal Walls
+  authors:
+    - family-names: Vik
+      given-names: Daniel
+      affiliation: Google
+      orcid: "https://orcid.org/0009-0005-7890-3204"
+  year: 2026
+  publisher:
+    name: Zenodo
+  doi: "10.5281/zenodo.25146402"
+  url: "https://doi.org/10.5281/zenodo.25146402"

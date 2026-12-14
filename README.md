@@ -10,11 +10,29 @@ for the
 [Google Open Source Software Vulnerability Rewards Program](https://bughunters.google.com/open-source-security).
 It is intended for demonstration and research purposes only.
 
+## Paper and citation
+
+This repository accompanies the paper
+
+> Daniel Vik, *Directional Red and Black Pieces on the Square Spiral: Fronts,
+> Logarithmic Spirals and Apparently Fractal Walls*, preprint (2026),
+> [doi:10.5281/zenodo.25146402](https://doi.org/10.5281/zenodo.25146402).
+
+Every table and figure of the paper can be regenerated with the code here; run
+`python3 paper_tools/reproduce_paper.py --mode=list_commands` for the command
+behind each one. Each release of this repository is archived on Zenodo with its
+own DOI (see the badge on the latest
+[release](https://github.com/google/directional-spiral-sequences/releases)).
+If you use the code, please cite the paper, and the archived release for the
+exact version of the code. GitHub's "Cite this repository" button gives both
+(from [`CITATION.cff`](CITATION.cff)).
+
 ## Repository Structure
 
 ```text
 directional-spiral-sequences/
 ├── .gitignore
+├── CITATION.cff                # How to cite the paper and this code
 ├── CONTRIBUTING.md
 ├── LICENSE                     # Apache 2.0 License
 ├── Makefile                    # Top-level build, test, and reproduction shortcuts
